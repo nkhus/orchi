@@ -33,7 +33,7 @@ else if (args[0] === 'issue' && args[1] === 'edit') {
   renameSync(`${file}.${process.pid}`, file);
 } else if (args[0] === 'pr' && args[1] === 'merge') {
   if (process.env.GH_PR_REFUSED) fail('Pull request is not mergeable: the base branch policy prohibits the merge.');
-  const git = (...a: string[]) => execFileSync('git', ['-C', process.env.GH_HUB!, ...a], { encoding: 'utf8' }).trim();
+  const git = (...a: string[]) => execFileSync('git', ['-C', process.env.GH_HUB!, '-c', 'user.name=GitHub', '-c', 'user.email=github@example.invalid', ...a], { encoding: 'utf8' }).trim();
   const head = git('rev-parse', args[2]!);
   if (head !== option('--match-head-commit')) fail('Head branch was modified.');
   const tree = git('merge-tree', '--write-tree', 'main', head);

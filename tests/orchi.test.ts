@@ -32,6 +32,7 @@ class Lab {
     this.env = {
       ...process.env, PATH: `${this.dir}/bin:${dirname(process.execPath)}:${process.env.PATH}`, GH_STATE: this.dir, GH_HUB: this.hub,
       GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null', GIT_TERMINAL_PROMPT: '0', NODE_TEST_CONTEXT: undefined,
+      GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'user.useConfigOnly', GIT_CONFIG_VALUE_0: 'true', // macOS guesses a missing name, a clean Linux refuses
     };
     mkdirSync(join(this.dir, 'bin'));
     writeFileSync(join(this.dir, 'bin/gh'), `#!/bin/sh\nexec "${process.execPath}" "${here}/gh.ts" "$@"\n`);
