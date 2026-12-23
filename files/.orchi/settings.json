@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(!**/.env.example)",
+      "Read(**/secrets/**)",
+      "Read(**/*.pem)",
+      "Bash(git push --force*)",
+      "Bash(git push * --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * -f*)",
+      "Bash(git push * +*)"
+    ],
+    "ask": [
+      "Bash(npm publish*)",
+      "Bash(gh release create*)",
+      "Bash(gh repo edit*)",
+      "Bash(gh repo delete*)"
+    ]
+  }
+}

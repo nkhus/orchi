@@ -1,0 +1,95 @@
+#!/bin/bash
+# Orchi gives a piece of work to one session and lets only reviewed, tested changes into the main branch.
+#   .orchi/orchi take <issue>                 reserve an issue: the branch work/<issue> on GitHub is the reservation
+#   .orchi/orchi release <issue> [--force]    give it back, or remove its branch when the work is done
+#   .orchi/orchi merge <issue>                merge its branch after the review and the checks in .orchi/checks
+# Exit codes: 0 done, 1 refused, 2 wrong call, 3 GitHub or Git failed.
+die() { local code=$1; shift; echo "$*" >&2; exit "$code"; }
+cmd=$1; n=$2; b=work/$n; repo='repos/{owner}/{repo}'
+case $cmd in take|release|merge) ;; *) die 2 "Commands: take, release, merge";; esac
+case $n in ''|*[!0-9]*) die 2 "Give the number of the issue: .orchi/orchi $cmd 12";; esac
+root=$(git rev-parse --show-toplevel) && cd "$root" || exit 3
+nolist="There is no .orchi/checks yet: add this file with the commands that must pass before a merge, one per line, each run from the root of the project"
+
+fresh() { # sessions share one repository, so two fetches can meet: try again before giving up
+  for _ in 1 2 3 4 5; do git fetch -q --prune origin 2>/dev/null && return; sleep 1; done
+  git fetch -q --prune origin || die 3 "GitHub does not answer"
+}
+taken() { git rev-parse -q --verify "refs/remotes/origin/work/$1"; }
+checks() { git show "$1:.orchi/checks" 2>/dev/null | grep -Ev '^[[:space:]]*(#|$)'; }
+who() { git log -1 --format="$1" "refs/remotes/origin/$b"; }
+unmerged() { git log --format= --name-only "$@" --not "$base"; } # the files of the commits that are not in the main branch
+
+fresh
+git rev-parse -q --verify refs/remotes/origin/HEAD >/dev/null || git remote set-head origin -a >/dev/null 2>&1
+main=$(git symbolic-ref -q refs/remotes/origin/HEAD); main=${main#refs/remotes/origin/}
+base=$(git rev-parse -q --verify "refs/remotes/origin/$main") || die 3 "GitHub did not name the main branch"
+here=$(git branch --show-current); mine=$(git rev-parse -q --verify "refs/heads/$b")
+case $cmd in
+take)
+  if h=$(taken "$n"); then
+    [ "$here" != "$b" ] || ! git merge-base --is-ancestor "$h" HEAD || { echo "Issue #$n is already yours, you are on $b"; exit 0; }
+  else
+    { read -r state; read -r author; } < <(gh api "$repo/issues/$n" --jq 'if .pull_request then "a pull request" else .state end, .user.login')
+    [ -n "$author" ] || die 3 "GitHub did not show issue #$n"
+    [ "$state" = open ] || die 2 "#$n is $state, not an open issue"
+    case $(gh api "$repo/collaborators/$author/permission" --jq .permission) in admin|write) ;;
+      *) die 1 "Issue #$n was written by $author, who may not change this repository. Show it to the user; if they want it, open an issue of your own for it.";; esac
+    case $here in "$b") ;; work/*) ! taken "${here#work/}" >/dev/null || die 1 "This folder is on $here. Take #$n in a worktree of its own, or release that issue first";; esac
+    [ -z "$mine" ] || [ -z "$(unmerged "$mine")" ] || die 1 "Your branch $b has changes that are not in $main. To go on with them, push it: git push origin $b"
+    # every attempt pushes a commit of its own, so the server accepts only the first one
+    c=$(git commit-tree "$base^{tree}" -p "$base" -m "Take #$n ($$-$RANDOM)") || die 3 "Git could not start the branch"
+    if e=$(git push -q --no-verify --force-with-lease="refs/heads/$b:" origin "$c:refs/heads/$b" 2>&1); then
+      gh issue edit "$n" --add-assignee @me >/dev/null || echo "Your name is not on the issue yet, add it by hand" >&2
+      git switch -q -C "$b" "$c" || die 3 "The branch $b is yours on GitHub, but this folder did not switch to it: see the reason above"
+      echo "Issue #$n is yours, you are on $b"
+      checks "$base" >/dev/null || echo "$nolist"
+      exit 0
+    fi
+    fresh; taken "$n" >/dev/null || die 3 "GitHub did not accept the branch $b: $e"
+  fi
+  how="Go on with it only if a person decided so: git switch $b. Free are the open issues that have no branch work/<number>"
+  [ "$here" != "$b" ] || how="This folder does not have that commit. If the work is still yours: git pull --ff-only origin $b"
+  die 1 "Issue #$n is taken: $(who %an), last commit $(who %ar). $how";;
+release)
+  h=$(taken "$n") || die 1 "Issue #$n is free already"
+  case $(git var GIT_AUTHOR_IDENT) in *"<$(who %ae)>"*) ;; *) die 1 "Issue #$n belongs to $(who %an), only they can give it back";; esac
+  [ "$3" = --force ] || [ -z "$(unmerged "$h" ${mine:+"$mine"})" ] || die 1 "$b has changes that are not in $main. To drop them for good, add --force"
+  git push -q --no-verify --force-with-lease="refs/heads/$b:$h" origin ":refs/heads/$b" || die 3 "The branch $b has changed, nothing was removed"
+  [ "$here" != "$b" ] || git switch -q --detach "$base"
+  git branch -qD "$b" 2>/dev/null
+  [ "$(gh issue view "$n" --json state --jq .state)" = CLOSED ] || gh issue edit "$n" --remove-assignee @me >/dev/null
+  echo "The branch $b is removed, issue #$n is no longer reserved";;
+merge)
+  h=$(taken "$n") || die 2 "There is no branch $b on GitHub"
+  ! git merge-base --is-ancestor "$h" "$base" || die 1 "Everything in $b is already in $main"
+  t=$(mktemp -d); trap 'cd "$root"; git worktree remove -f "$t/w" 2>/dev/null; rm -rf "$t"' EXIT
+  gh issue view "$n" --json state,title,body --jq '.state, .title, .body' >"$t/card" || die 3 "GitHub did not show issue #$n"
+  { read -r state; read -r title; } <"$t/card"
+  [ "$state" = OPEN ] || die 1 "Issue #$n is closed: open it again if the work goes on"
+  grep -Eq "Reviewed:[^0-9a-f]*$h" "$t/card" || die 1 "The card has no line 'Reviewed: $h': nobody has reviewed the last commit of $b"
+  { git worktree add -q --detach "$t/w" "$base" && cd "$t/w"; } || die 3 "Git could not make a clean copy of $main"
+  git -c core.hooksPath=/dev/null merge -q --no-ff -m "$title (#$n)" "$h" >"$t/log" 2>&1 || { cat "$t/log"; die 1 "The branch does not merge with the current $main"; }
+  m=$(git rev-parse HEAD); git -c core.quotePath=false diff --name-status --no-renames "$base" "$m" >"$t/files"
+  while IFS=$'\t' read -r what f; do case $what,$f in
+    D,*) ! grep -rlF -- "$f" docs/areas 2>/dev/null || die 1 "The page above names $f, which this change removes";;
+    *,docs/areas/*.md) [ "$(wc -w <"$f")" -le 1000 ] || die 1 "$f is longer than 1000 words: keep only the decisions";;
+  esac; done <"$t/files"
+  # the checks of the main branch count, a change must not weaken them. What it adds has to pass too, or it would stop all who come next
+  { checks "$m"; checks "$base"; } | awk '!seen[$0]++' >"$t/checks"
+  [ -s "$t/checks" ] || die 1 "$nolist"
+  echo "Running the checks on this change together with the current $main"
+  while IFS= read -r check; do
+    CI=1 bash -o pipefail -c "$check" >"$t/log" 2>&1 </dev/null || {
+      tail -40 "$t/log"
+      checks "$m" | grep -qxF -- "$check" || echo "This check is still in the list of $main. To replace it, first merge a change that only takes it out of .orchi/checks"
+      die 1 "This check failed on the change together with the current $main: $check"
+    }
+  done <"$t/checks"
+  git push -q origin "$m:refs/heads/$main" 2>"$t/log" || {
+    fresh; [ "$(git rev-parse "refs/remotes/origin/$main")" = "$base" ] || die 1 "$main changed while the checks ran: run this command again"
+    # the main branch is protected on GitHub: let GitHub merge the pull request by its own rules
+    gh pr merge "$b" --merge --match-head-commit "$h" || { cat "$t/log"; die 1 "GitHub accepted neither the push nor the pull request, its answers are above"; }
+  }
+  echo "Issue #$n is merged into $main. Once the result is proven, close the issue and run: .orchi/orchi release $n";;
+esac

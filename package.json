@@ -1,55 +1,9 @@
 {
-  "name": "@nkhus/orchi",
-  "version": "0.47.0",
-  "description": "Install the Orchi development workflow skills and subagents for Claude Code.",
-  "type": "module",
-  "bin": {
-    "orchi": "bin/orchi.js"
-  },
-  "files": [
-    "bin/orchi.js",
-    "tools/install.py",
-    "skills/orchi-core/SKILL.md",
-    "skills/orchi-core/assets",
-    "skills/orchi-core/references",
-    "skills/orchi-core/roles",
-    "skills/orchi-core/scripts/**/*.py",
-    "skills/orchi-explore",
-    "skills/orchi-plan",
-    "skills/orchi-design",
-    "skills/orchi-standards",
-    "skills/orchi-deliver",
-    "skills/orchi-work",
-    "skills/orchi-dashboard",
-    "skills/orchi",
-    "README.md"
-  ],
-  "scripts": {
-    "test": "python tools/validate_package.py && python -m pytest -q"
-  },
-  "engines": {
-    "node": ">=18"
-  },
-  "os": [
-    "darwin",
-    "linux"
-  ],
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/nkhus/orchi.git"
-  },
-  "homepage": "https://github.com/nkhus/orchi#readme",
-  "bugs": {
-    "url": "https://github.com/nkhus/orchi/issues"
-  },
-  "keywords": [
-    "agent-skills",
-    "claude-code",
-    "github-issues",
-    "workflow"
-  ],
+  "private": true,
   "license": "UNLICENSED",
-  "publishConfig": {
-    "access": "public"
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "test": "node --test tests/*.test.ts"
   }
 }

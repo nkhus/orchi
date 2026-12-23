@@ -1,27 +1,22 @@
-# Checks for the Orchi repository itself; the installer ships skills/orchi-core/assets/github/, not this directory.
 name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, v2]
   pull_request:
 
 permissions:
   contents: read
 
 jobs:
-  checks:
-    runs-on: ubuntu-latest
+  tests:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          python-version: "3.11"
-      - name: Install development dependencies
-        run: python -m pip install -r requirements-dev.txt
-      - name: Validate the package
-        run: python tools/validate_package.py
-      - name: Run the tests
-        run: python -m pytest -q
-      - name: Lint documentation links and anchors
-        run: python skills/orchi-core/scripts/knowledge.py lint
+          node-version: 24
+      - run: npm test
