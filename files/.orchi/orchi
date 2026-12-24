@@ -38,7 +38,8 @@ take)
     case $here in "$b") ;; work/*) ! taken "${here#work/}" >/dev/null || die 1 "This folder is on $here. Take #$n in a worktree of its own, or release that issue first";; esac
     [ -z "$mine" ] || [ -z "$(unmerged "$mine")" ] || die 1 "Your branch $b has changes that are not in $main. To go on with them, push it: git push origin $b"
     # every attempt pushes a commit of its own, so the server accepts only the first one
-    c=$(git commit-tree "$base^{tree}" -p "$base" -m "Take #$n ($$-$RANDOM)") || die 3 "Git could not start the branch"
+    sign=; [ "$(git config --type=bool commit.gpgsign)" != true ] || sign=-S # this Git command signs only when told, and a repository may demand signatures
+    c=$(git commit-tree $sign "$base^{tree}" -p "$base" -m "Take #$n ($$-$RANDOM)") || die 3 "Git could not start the branch"
     if e=$(git push -q --no-verify --force-with-lease="refs/heads/$b:" origin "$c:refs/heads/$b" 2>&1); then
       gh issue edit "$n" --add-assignee @me >/dev/null || echo "Your name is not on the issue yet, add it by hand" >&2
       git switch -q -C "$b" "$c" || die 3 "The branch $b is yours on GitHub, but this folder did not switch to it: see the reason above"

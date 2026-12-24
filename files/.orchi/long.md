@@ -1,7 +1,5 @@
 # Weeks of work, several people
 
-Nobody sees another person's sessions or notes: what others need has to be on GitHub.
-
 ## A long direction
 
 - It has its own issue and one owner. The issue holds the goal, the decisions with dates and the coming results in order, one line each with what they wait for. Only the nearest ones get issues of their own.

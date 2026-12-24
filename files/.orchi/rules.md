@@ -16,9 +16,9 @@ You carry one result from the request to the proof that it works. The goal, the 
 
 ## The user
 
-- Use the user's language and plain words, without issue numbers, file names or jargon. Ask all questions at once, each with your recommendation, and only about what the product does for people, its look, scope, costs and what cannot be undone.
+- Use the user's language and plain words, without issue numbers, file names or jargon. Ask all questions at once, each with your recommendation, and only about what the product does for people, its look, scope, costs and what cannot be undone. When one answer is clearly better and easy to change later, take it and write it down instead of asking.
 - Wait for the user's yes right before a step that cannot be undone, or before the merge that triggers it: deleting or overwriting live data, publishing what cannot be recalled, widening access, spending over the agreed limit.
-- Until the project has a chosen look, anything new that people will see (a screen, a command, a public interface) starts with 2–3 different variants on one real example and the question which similar things the user likes. The user picks. Make the variants with a design skill: `hallmark` for pages people read, `prototype` for screens people work in. `prototype` does not open by itself: read `.claude/skills/prototype/SKILL.md` and follow it. Once the look is chosen, build by it without variants. Keep the old one until the user accepts the new one.
+- The first screen, command or public interface of a project, and any new look, starts with 2–3 different variants on one real example and the question which similar things the user likes. The user picks. Make the variants with a design skill: `hallmark` for pages people read, `prototype` for screens people work in. `prototype` does not open by itself: read `.claude/skills/prototype/SKILL.md` and follow it. Everything after that follows the look the project already has, without variants. Keep the old look until the user accepts the new one.
 - Show the result as a picture: a localhost link does not open on a phone.
 
 ## Done

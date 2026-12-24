@@ -134,6 +134,14 @@ describe('take', { concurrency: true }, () => {
     assert.equal(again.code, 0); assert.match(again.out, /already yours/);
   });
 
+  test('signs what it commits when the person signs their commits', async (t) => {
+    const lab = new Lab(t); const dir = await lab.start();
+    writeFileSync(join(lab.dir, 'bin/sign'), '#!/bin/sh\ncat >/dev/null; echo "[GNUPG:] SIG_CREATED " >&2; echo signature\n', { mode: 0o755 });
+    await lab.git(dir, 'config', 'gpg.program', join(lab.dir, 'bin/sign')); await lab.git(dir, 'config', 'commit.gpgsign', 'true');
+    assert.equal((await lab.orchi(dir, 'take', '7')).code, 0);
+    assert.match(await lab.git(lab.hub, 'cat-file', 'commit', 'work/7'), /^gpgsig signature/m);
+  });
+
   test('refuses a taken issue and says who has it', async (t) => {
     const lab = new Lab(t); const ann = await lab.start(); const bob = await lab.clone('bob', 'Bob');
     await lab.orchi(ann, 'take', '7');
